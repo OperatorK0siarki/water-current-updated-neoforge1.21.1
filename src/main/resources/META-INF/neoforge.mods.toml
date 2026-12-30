@@ -1,0 +1,31 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mods]]
+modId = "watercurrent"
+version = "1.2.0"
+displayName = "Water Current"
+description = "Gives all water a current with adjustable speed and direction."
+
+[[mixins]]
+config = "watercurrent.mixins.json"
+
+[[dependencies.watercurrent]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1,)"
+side = "BOTH"
+
+[[dependencies.watercurrent]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1]"
+side = "BOTH"
+
+[[dependencies.watercurrent]]
+modId = "sable"
+type = "optional"
+versionRange = "[1.1,)"
+ordering = "AFTER"
+side = "BOTH"

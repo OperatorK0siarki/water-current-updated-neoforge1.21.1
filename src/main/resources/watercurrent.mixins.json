@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.watercurrent.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["FlowingFluidMixin", "TextureAtlasSpriteMixin", "BiomeMixin", "SpriteContentsAccessor"],
+  "injectors": { "defaultRequire": 1 }
+}
