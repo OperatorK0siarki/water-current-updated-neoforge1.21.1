@@ -13,6 +13,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3dc;
 
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -43,7 +44,9 @@ final class SableCompat {
         CurrentData data = CurrentData.get(level.getServer());
         Current current = data.current();
         ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
-        if (container == null || (!current.active() && !data.floating())) return;
+        if (container == null) return;
+        throwByWaves(physics, level, container);
+        if (!current.active() && !data.floating()) return;
 
         for (SubLevel each : container.getAllSubLevels()) {
             if (!(each instanceof ServerSubLevel structure) || structure.isRemoved()) continue;
@@ -65,6 +68,30 @@ final class SableCompat {
                 double wanted = 1.2 * GRAVITY * structure.getMassTracker().getMass() * sample.fraction();
                 double extra = wanted - SABLE_BUOYANCY * sample.volume();
                 if (extra > 0) push(handle, structure, sample.center(), new Vec3(0, extra * timeStep, 0));
+            }
+        }
+    }
+
+    /** One hard shove forward and upward as a wave front reaches a structure. */
+    private static void throwByWaves(SubLevelPhysicsSystem physics, ServerLevel level,
+                                     ServerSubLevelContainer container) {
+        for (Waves.Active active : Waves.ACTIVE) {
+            if (active.level != level) continue;
+            for (SubLevel each : container.getAllSubLevels()) {
+                if (!(each instanceof ServerSubLevel structure) || structure.isRemoved()) continue;
+                Vector3dc com = structure.getMassTracker().getCenterOfMass();
+                if (com == null) continue;
+                Vec3 centre = new Vec3(com.x(), com.y(), com.z());
+                Vec3 world = structure.logicalPose().transformPosition(centre);
+                if (!active.wave.hits(world, level.getGameTime())
+                        || !active.thrown.add(structure.getUniqueId())) continue;
+
+                double mass = structure.getMassTracker().getMass();
+                Vec3 shove = active.wave.direction().scale(active.wave.speed() * 0.9)
+                        .add(0, Math.min(active.wave.height(), 16) * 0.8, 0)
+                        .scale(mass);
+                // Slightly above the centre of mass, so it tumbles.
+                push(physics.getPhysicsHandle(structure), structure, centre.add(0, 0.5, 0), shove);
             }
         }
     }

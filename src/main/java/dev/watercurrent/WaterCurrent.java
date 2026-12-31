@@ -28,10 +28,15 @@ import static net.minecraft.commands.Commands.literal;
 public class WaterCurrent {
     public WaterCurrent(IEventBus modBus) {
         ModContent.register(modBus);
+        Waves.register();
         if (ModList.get().isLoaded("sable")) {
             SableCompat.register();
             Hinges.register(modBus);
         }
+
+        modBus.addListener((RegisterPayloadHandlersEvent event) ->
+                event.registrar("1").playToClient(WavePayload.TYPE, WavePayload.CODEC,
+                        (payload, context) -> ClientWaves.receive(payload)));
 
         modBus.addListener((RegisterPayloadHandlersEvent event) ->
                 event.registrar("1").playToClient(SyncPayload.TYPE, SyncPayload.CODEC,

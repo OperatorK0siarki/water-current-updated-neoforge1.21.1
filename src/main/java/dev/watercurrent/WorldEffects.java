@@ -9,6 +9,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -82,13 +83,17 @@ final class WorldEffects {
                                Current current, RandomSource random) {
         if (speed < TREE_FALL_SPEED || !state.is(BlockTags.LOGS)) return;
         if (random.nextFloat() >= (speed - TREE_FALL_SPEED + 1) / 20) return;
+        fell(level, pos, current, true);
+    }
+
+    private static boolean fell(ServerLevel level, BlockPos pos, Current current, boolean needsWater) {
         BlockPos base = pos;
         while (level.getBlockState(base.below()).is(BlockTags.LOGS)) base = base.below();
-        if (!TreeShape.inWater(level, base)) return;
+        if (needsWater && !TreeShape.inWater(level, base)) return false;
         List<BlockPos> parts = TreeShape.find(level, base);
-        if (parts.isEmpty()) return;
+        if (parts.isEmpty()) return false;
         FallingTree tree = ModContent.FALLING_TREE.get().create(level);
-        if (tree == null) return;
+        if (tree == null) return false;
 
         int[] offsets = new int[parts.size() * 3];
         int[] states = new int[parts.size()];
@@ -106,6 +111,7 @@ final class WorldEffects {
         tree.setPos(base.getX() + 0.5, base.getY(), base.getZ() + 0.5);
         level.addFreshEntity(tree);
         level.playSound(null, base, SoundEvents.WOOD_BREAK, SoundSource.BLOCKS, 2f, 0.6f);
+        return true;
     }
 
     private static void float_(ServerLevel level, BlockPos pos, ItemStack stack) {
@@ -114,6 +120,38 @@ final class WorldEffects {
         piece.setItem(stack);
         piece.setPos(pos.getX() + 0.5, pos.getY() + 0.3, pos.getZ() + 0.5);
         level.addFreshEntity(piece);
+    }
+
+    /** What a passing wave does to one block. budget = trees and floating pieces still allowed. */
+    static void waveHit(ServerLevel level, BlockPos pos, Current current, int[] budget) {
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir()) return;
+        RandomSource random = level.random;
+
+        if (isGlass(state)) {
+            level.destroyBlock(pos, false);
+        } else if (state.is(BlockTags.LOGS)) {
+            if (budget[0] > 0 && fell(level, pos, current, false)) budget[0]--;
+        } else if (state.is(Blocks.TORCH) || state.is(Blocks.WALL_TORCH)
+                || state.is(Blocks.SOUL_TORCH) || state.is(Blocks.SOUL_WALL_TORCH)) {
+            level.destroyBlock(pos, true);
+        } else if (state.is(Blocks.BAMBOO) || state.getBlock() instanceof SunkenPlantBlock
+                || ModContent.PLANTS.containsKey(state.getBlock())) {
+            // Some are torn off; the rest stay and swing.
+            if (budget[1] > 0 && random.nextFloat() < 0.3f) {
+                budget[1]--;
+                Item piece = state.getBlock() instanceof SunkenPlantBlock plant
+                        ? plant.original().asItem() : state.getBlock().asItem();
+                float_(level, pos, new ItemStack(piece));
+                level.setBlockAndUpdate(pos, state.getFluidState().createLegacyBlock());
+            }
+        } else if (state.is(Blocks.STONE_BRICKS)) {
+            if (random.nextFloat() < 0.3f) {
+                level.setBlockAndUpdate(pos, Blocks.CRACKED_STONE_BRICKS.defaultBlockState());
+            }
+        } else {
+            open(level, pos, state, current);
+        }
     }
 
     private static boolean touchesWater(ServerLevel level, BlockPos pos) {

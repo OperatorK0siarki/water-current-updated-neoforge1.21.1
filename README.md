@@ -3,7 +3,7 @@
 Not yet compiled or tested in-game.
 
 Build: ./gradlew build (Windows: gradlew.bat build), JDK 21 and internet needed.
-Jar: build/libs/water-current-neoforge-1.5.1.jar
+Jar: build/libs/water-current-neoforge-1.6.0.jar
 Or upload to GitHub with the .github folder and download the artifact from Actions.
 
 Commands (cheats / operator): /current [on|off|speed <0-20>|direction <north|east|south|west|here|degrees>]
@@ -30,3 +30,7 @@ With Sable installed (Create Aeronautics), physics structures drift with the cur
 ## New in 1.5.0 (needs Sable)
 Hinge and Ball joint items (creative tab Tools & Utilities, or /give @s watercurrent:hinge).
 Right-click one block, then the other. Sneak and right-click to remove.
+
+## New in 1.6.0
+/wave <height 2-40> <speed 1-40> [width 10-200]   starts 250 blocks where you look and comes at you
+/wave stop

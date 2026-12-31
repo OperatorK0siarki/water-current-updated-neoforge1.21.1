@@ -43,7 +43,7 @@ public class Sway {
     private enum Kind { PLANT, COLUMN, LEAVES, LANTERN, TREE }
 
     /** baseY and height describe the whole column or tree this block belongs to. */
-    private record Part(Kind kind, int baseY, int height, double speed) {}
+    private record Part(Kind kind, int baseY, int height, double speed, Vec3 flow) {}
 
     private static Map<BlockPos, Part> parts = Map.of();
     /** Read by chunk-building threads; replaced, never edited. */
@@ -65,7 +65,9 @@ public class Sway {
         if (++timer % 10 != 0) return;
 
         Map<BlockPos, Part> found = new LinkedHashMap<>();
-        if (WaterCurrentClient.current.active()) scan(client.level, client.player.blockPosition(), found);
+        if (WaterCurrentClient.current.active() || ClientWaves.any()) {
+            scan(client.level, client.player.blockPosition(), found);
+        }
 
         LongOpenHashSet now = new LongOpenHashSet();
         for (BlockPos pos : found.keySet()) now.add(pos.asLong());
@@ -89,40 +91,53 @@ public class Sway {
             if (state.isAir()) continue;
             boolean column = state.is(Blocks.BAMBOO) || state.is(Blocks.KELP) || state.is(Blocks.KELP_PLANT);
 
-            if (TreeShape.isBase(level, pos) && TreeShape.inWater(level, pos)) {
+            if (TreeShape.isBase(level, pos) && disturbed(level, pos)) {
                 List<BlockPos> tree = TreeShape.find(level, pos);
                 int height = 1;
                 for (BlockPos part : tree) height = Math.max(height, part.getY() - pos.getY() + 1);
                 double speed = speed(level, pos);
-                for (BlockPos part : tree) found.put(part, new Part(Kind.TREE, pos.getY(), height, speed));
+                for (BlockPos part : tree) found.put(part, new Part(Kind.TREE, pos.getY(), height, speed, flow(level, pos)));
             } else if (column) {
                 BlockPos base = pos.immutable();
                 while (level.getBlockState(base.below()).is(state.getBlock())
                         || level.getBlockState(base.below()).is(Blocks.KELP_PLANT)) base = base.below();
-                if (!TreeShape.inWater(level, base)) continue;
+                if (!disturbed(level, base)) continue;
                 BlockPos top = pos.immutable();
                 while (level.getBlockState(top.above()).is(state.getBlock())
                         || level.getBlockState(top.above()).is(Blocks.KELP)) top = top.above();
                 found.put(pos.immutable(), new Part(Kind.COLUMN, base.getY(),
-                        top.getY() - base.getY() + 1, speed(level, base)));
+                        top.getY() - base.getY() + 1, speed(level, base), flow(level, base)));
             } else if (state.getBlock() instanceof BushBlock || state.getBlock() instanceof SunkenPlantBlock) {
                 boolean upper = state.getBlock() instanceof DoublePlantBlock
                         && state.getValue(DoublePlantBlock.HALF) == DoubleBlockHalf.UPPER;
                 BlockPos base = upper ? pos.below() : pos.immutable();
-                if (!TreeShape.inWater(level, base)) continue;
+                if (!disturbed(level, base)) continue;
                 int height = state.getBlock() instanceof DoublePlantBlock ? 2 : 1;
-                found.put(pos.immutable(), new Part(Kind.PLANT, base.getY(), height, speed(level, base)));
-            } else if (state.getBlock() instanceof LeavesBlock && TreeShape.inWater(level, pos)) {
-                found.putIfAbsent(pos.immutable(), new Part(Kind.LEAVES, pos.getY(), 1, speed(level, pos)));
+                found.put(pos.immutable(), new Part(Kind.PLANT, base.getY(), height, speed(level, base), flow(level, base)));
+            } else if (state.getBlock() instanceof LeavesBlock && disturbed(level, pos)) {
+                found.putIfAbsent(pos.immutable(), new Part(Kind.LEAVES, pos.getY(), 1, speed(level, pos), flow(level, pos)));
             } else if (state.getBlock() instanceof LanternBlock && state.getValue(LanternBlock.HANGING)
-                    && TreeShape.inWater(level, pos)) {
-                found.put(pos.immutable(), new Part(Kind.LANTERN, pos.getY(), 1, speed(level, pos)));
+                    && disturbed(level, pos)) {
+                found.put(pos.immutable(), new Part(Kind.LANTERN, pos.getY(), 1, speed(level, pos), flow(level, pos)));
             }
         }
     }
 
+    /** Moving if a wave is close, or if it stands in water that has a current. */
+    private static boolean disturbed(ClientLevel level, BlockPos pos) {
+        if (ClientWaves.near(Vec3.atCenterOf(pos), level.getGameTime()) != null) return true;
+        return WaterCurrentClient.current.active() && TreeShape.inWater(level, pos);
+    }
+
     private static double speed(ClientLevel level, BlockPos pos) {
+        Wave wave = ClientWaves.near(Vec3.atCenterOf(pos), level.getGameTime());
+        if (wave != null) return Math.max(12, wave.speed());
         return WaterCurrentClient.current.speed() * Depth.factor(level, pos);
+    }
+
+    private static Vec3 flow(ClientLevel level, BlockPos pos) {
+        Wave wave = ClientWaves.near(Vec3.atCenterOf(pos), level.getGameTime());
+        return wave != null ? wave.direction() : WaterCurrentClient.current.direction();
     }
 
     @SubscribeEvent
@@ -135,7 +150,6 @@ public class Sway {
         BlockRenderDispatcher blocks = client.getBlockRenderer();
         MultiBufferSource.BufferSource buffers = client.renderBuffers().bufferSource();
         Vec3 camera = event.getCamera().getPosition();
-        Vec3 flow = WaterCurrentClient.current.direction();
         double time = level.getGameTime() % 24000 + event.getPartialTick().getGameTimeDeltaPartialTick(false);
         RandomSource random = RandomSource.create();
         PoseStack pose = event.getPoseStack();
@@ -148,7 +162,7 @@ public class Sway {
 
             pose.pushPose();
             pose.translate(pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z);
-            transform(pose, pos, part, flow, time);
+            transform(pose, pos, part, part.flow(), time);
             var model = blocks.getBlockModel(state);
             random.setSeed(state.getSeed(pos));
             for (RenderType type : model.getRenderTypes(state, random, ModelData.EMPTY)) {

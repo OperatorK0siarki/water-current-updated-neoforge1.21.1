@@ -4,7 +4,7 @@ license = "MIT"
 
 [[mods]]
 modId = "watercurrent"
-version = "1.5.1"
+version = "1.6.0"
 displayName = "Water Current"
 description = "Gives all water a current with adjustable speed and direction."
 
