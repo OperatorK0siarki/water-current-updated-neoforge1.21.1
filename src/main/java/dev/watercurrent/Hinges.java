@@ -69,8 +69,9 @@ final class Hinges {
 
     static void click(ServerLevel level, ServerPlayer player, UseOnContext context, boolean ball) {
         BlockPos pos = context.getClickedPos();
-        if (player.isShiftKeyDown()) {
-            remove(level, player, pos);
+        // Sneaking removes a joint only when one is here and no first block is waiting.
+        if (player.isShiftKeyDown() && !FIRST_CLICK.containsKey(player.getUUID())
+                && remove(level, player, pos)) {
             return;
         }
         First first = FIRST_CLICK.remove(player.getUUID());
@@ -131,7 +132,7 @@ final class Hinges {
         return Vec3.atCenterOf(pos).add(Vec3.atLowerCornerOf(face.getNormal()).scale(0.5));
     }
 
-    private static void remove(ServerLevel level, ServerPlayer player, BlockPos pos) {
+    private static boolean remove(ServerLevel level, ServerPlayer player, BlockPos pos) {
         ServerSubLevel structure = structureAt(level, pos);
         HingeData data = HingeData.get(level);
         boolean removed = data.hinges.removeIf(hinge -> {
@@ -139,9 +140,11 @@ final class Hinges {
             if (match) drop(hinge);
             return match;
         });
-        if (removed) data.setDirty();
-        FIRST_CLICK.remove(player.getUUID());
-        tell(player, removed ? "Joint removed." : "No joint here.");
+        if (removed) {
+            data.setDirty();
+            tell(player, "Joint removed.");
+        }
+        return removed;
     }
 
     private static boolean touches(HingeData.End end, ServerSubLevel structure, BlockPos pos) {

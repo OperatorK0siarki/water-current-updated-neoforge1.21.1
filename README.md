@@ -3,7 +3,7 @@
 Not yet compiled or tested in-game.
 
 Build: ./gradlew build (Windows: gradlew.bat build), JDK 21 and internet needed.
-Jar: build/libs/water-current-neoforge-1.5.0.jar
+Jar: build/libs/water-current-neoforge-1.5.1.jar
 Or upload to GitHub with the .github folder and download the artifact from Actions.
 
 Commands (cheats / operator): /current [on|off|speed <0-20>|direction <north|east|south|west|here|degrees>]
