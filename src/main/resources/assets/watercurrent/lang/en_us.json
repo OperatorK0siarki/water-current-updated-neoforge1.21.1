@@ -1,0 +1,23 @@
+{
+  "item.watercurrent.ball_joint": "Ball joint",
+  "item.watercurrent.hinge": "Hinge",
+  "entity.watercurrent.falling_tree": "Uprooted tree",
+  "entity.watercurrent.floating_plant": "Floating plant",
+  "block.watercurrent.burnt_torch": "Burnt torch",
+  "block.watercurrent.burnt_wall_torch": "Burnt torch",
+  "block.watercurrent.sunken_short_grass": "Sunken short grass",
+  "block.watercurrent.sunken_fern": "Sunken fern",
+  "block.watercurrent.sunken_dead_bush": "Sunken dead bush",
+  "block.watercurrent.sunken_dandelion": "Sunken dandelion",
+  "block.watercurrent.sunken_poppy": "Sunken poppy",
+  "block.watercurrent.sunken_blue_orchid": "Sunken blue orchid",
+  "block.watercurrent.sunken_allium": "Sunken allium",
+  "block.watercurrent.sunken_azure_bluet": "Sunken azure bluet",
+  "block.watercurrent.sunken_red_tulip": "Sunken red tulip",
+  "block.watercurrent.sunken_orange_tulip": "Sunken orange tulip",
+  "block.watercurrent.sunken_white_tulip": "Sunken white tulip",
+  "block.watercurrent.sunken_pink_tulip": "Sunken pink tulip",
+  "block.watercurrent.sunken_oxeye_daisy": "Sunken oxeye daisy",
+  "block.watercurrent.sunken_cornflower": "Sunken cornflower",
+  "block.watercurrent.sunken_lily_of_the_valley": "Sunken lily of the valley"
+}

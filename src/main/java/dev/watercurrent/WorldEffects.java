@@ -6,8 +6,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
@@ -15,6 +17,8 @@ import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.Tags;
+
+import java.util.List;
 
 /**
  * Slow changes to blocks near players. Each tick checks random positions,
@@ -24,6 +28,9 @@ final class WorldEffects {
     private static final int CHECKS_PER_TICK = 400;
     private static final double GLASS_BREAK_SPEED = 6.0;
     private static final double DOOR_SPEED = 1.0;
+    private static final double TREE_FALL_SPEED = 9.0;
+    private static final double PLANT_SNAP_SPEED = 5.0;
+    private static final double BAMBOO_SNAP_SPEED = 6.0;
 
     static void tick(ServerLevel level, Current current) {
         RandomSource random = level.random;
@@ -37,6 +44,8 @@ final class WorldEffects {
 
                 double speed = current.active() ? current.speed() * Depth.factor(level, pos) : 0;
                 age(level, pos, state, speed, random);
+                snap(level, pos, state, speed, random);
+                uproot(level, pos, state, speed, current, random);
                 if (speed >= GLASS_BREAK_SPEED && isGlass(state)) {
                     // destroyBlock plays the glass breaking sound and particles
                     if (random.nextFloat() < (speed - GLASS_BREAK_SPEED + 1) / 10) level.destroyBlock(pos, false);
@@ -45,6 +54,66 @@ final class WorldEffects {
                 }
             }
         }
+    }
+
+    /** Strong currents tear off submerged plants (5 blocks/s) and bamboo (6 blocks/s). */
+    private static void snap(ServerLevel level, BlockPos pos, BlockState state, double speed, RandomSource random) {
+        if (state.getBlock() instanceof SunkenPlantBlock plant) {
+            if (speed >= PLANT_SNAP_SPEED && random.nextFloat() < (speed - PLANT_SNAP_SPEED + 1) / 12) {
+                float_(level, pos, new ItemStack(plant.original()));
+                level.setBlockAndUpdate(pos, state.getFluidState().createLegacyBlock());
+                level.playSound(null, pos, SoundEvents.GRASS_BREAK, SoundSource.BLOCKS, 1f, 1f);
+            }
+        } else if (state.is(Blocks.BAMBOO) && speed >= BAMBOO_SNAP_SPEED
+                && random.nextFloat() < (speed - BAMBOO_SNAP_SPEED + 1) / 12) {
+            BlockPos top = pos;
+            while (level.getBlockState(top.above()).is(Blocks.BAMBOO)) top = top.above();
+            // From the top down, so nothing above is left without support.
+            for (BlockPos at = top; at.getY() >= pos.getY(); at = at.below()) {
+                float_(level, at, new ItemStack(Blocks.BAMBOO));
+                level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+            }
+            level.playSound(null, pos, SoundEvents.BAMBOO_BREAK, SoundSource.BLOCKS, 1f, 1f);
+        }
+    }
+
+    /** At 9 blocks/s or more, trees standing in water can be torn out. */
+    private static void uproot(ServerLevel level, BlockPos pos, BlockState state, double speed,
+                               Current current, RandomSource random) {
+        if (speed < TREE_FALL_SPEED || !state.is(BlockTags.LOGS)) return;
+        if (random.nextFloat() >= (speed - TREE_FALL_SPEED + 1) / 20) return;
+        BlockPos base = pos;
+        while (level.getBlockState(base.below()).is(BlockTags.LOGS)) base = base.below();
+        if (!TreeShape.inWater(level, base)) return;
+        List<BlockPos> parts = TreeShape.find(level, base);
+        if (parts.isEmpty()) return;
+        FallingTree tree = ModContent.FALLING_TREE.get().create(level);
+        if (tree == null) return;
+
+        int[] offsets = new int[parts.size() * 3];
+        int[] states = new int[parts.size()];
+        for (int i = 0; i < parts.size(); i++) {
+            BlockPos part = parts.get(i);
+            offsets[i * 3] = part.getX() - base.getX();
+            offsets[i * 3 + 1] = part.getY() - base.getY();
+            offsets[i * 3 + 2] = part.getZ() - base.getZ();
+            states[i] = Block.getId(level.getBlockState(part));
+        }
+        for (int i = parts.size() - 1; i >= 0; i--) {
+            level.setBlockAndUpdate(parts.get(i), level.getFluidState(parts.get(i)).createLegacyBlock());
+        }
+        tree.setTree(offsets, states, current.heading());
+        tree.setPos(base.getX() + 0.5, base.getY(), base.getZ() + 0.5);
+        level.addFreshEntity(tree);
+        level.playSound(null, base, SoundEvents.WOOD_BREAK, SoundSource.BLOCKS, 2f, 0.6f);
+    }
+
+    private static void float_(ServerLevel level, BlockPos pos, ItemStack stack) {
+        FloatingPlant piece = ModContent.FLOATING_PLANT.get().create(level);
+        if (piece == null) return;
+        piece.setItem(stack);
+        piece.setPos(pos.getX() + 0.5, pos.getY() + 0.3, pos.getZ() + 0.5);
+        level.addFreshEntity(piece);
     }
 
     private static boolean touchesWater(ServerLevel level, BlockPos pos) {

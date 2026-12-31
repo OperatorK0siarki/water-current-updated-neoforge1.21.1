@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "watercurrent:block/burnt_wall_torch"
+    },
+    "facing=south": {
+      "model": "watercurrent:block/burnt_wall_torch",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "watercurrent:block/burnt_wall_torch",
+      "y": 180
+    },
+    "facing=north": {
+      "model": "watercurrent:block/burnt_wall_torch",
+      "y": 270
+    }
+  }
+}

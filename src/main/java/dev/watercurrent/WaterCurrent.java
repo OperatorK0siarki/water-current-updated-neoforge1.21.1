@@ -27,7 +27,11 @@ import static net.minecraft.commands.Commands.literal;
 @Mod("watercurrent")
 public class WaterCurrent {
     public WaterCurrent(IEventBus modBus) {
-        if (ModList.get().isLoaded("sable")) SableCompat.register();
+        ModContent.register(modBus);
+        if (ModList.get().isLoaded("sable")) {
+            SableCompat.register();
+            Hinges.register(modBus);
+        }
 
         modBus.addListener((RegisterPayloadHandlersEvent event) ->
                 event.registrar("1").playToClient(SyncPayload.TYPE, SyncPayload.CODEC,
